@@ -1,0 +1,252 @@
+module traffic_controller(
+    input clk,
+    input reset,
+    input pedestrian,
+    input emergency,
+
+    output reg [2:0] roadA,
+    output reg [2:0] roadB
+);
+
+//------------------------------------
+// Light Encoding
+//------------------------------------
+parameter GREEN  = 3'b001;
+parameter YELLOW = 3'b010;
+parameter RED    = 3'b100;
+
+//------------------------------------
+// FSM States
+//------------------------------------
+parameter S0 = 3'd0;   // Road A Green
+parameter S1 = 3'd1;   // Road A Yellow
+parameter S2 = 3'd2;   // Road B Green
+parameter S3 = 3'd3;   // Road B Yellow
+parameter S4 = 3'd4;   // Pedestrian Crossing
+parameter S5 = 3'd5;   // Emergency Mode
+
+reg [2:0] state;
+reg [3:0] timer;
+
+// Stores pedestrian request
+reg ped_request;
+
+//------------------------------------
+// Sequential Logic
+//------------------------------------
+always @(posedge clk or posedge reset)
+begin
+
+    if(reset)
+    begin
+        state <= S0;
+        timer <= 0;
+        ped_request <= 0;
+    end
+
+    else
+    begin
+
+        //--------------------------------
+        // Store pedestrian request
+        //--------------------------------
+        if(pedestrian)
+            ped_request <= 1;
+
+        //--------------------------------
+        // Emergency Priority
+        //--------------------------------
+        if(emergency && state != S4)
+        begin
+            state <= S5;
+            timer <= 0;
+        end
+
+        else
+        begin
+
+            case(state)
+
+            //--------------------------------
+            // Road A Green
+            //--------------------------------
+            S0:
+            begin
+                if(timer==9)
+                begin
+                    timer<=0;
+                    state<=S1;
+                end
+                else
+                    timer<=timer+1;
+            end
+
+            //--------------------------------
+            // Road A Yellow
+            //--------------------------------
+            S1:
+            begin
+                if(timer==2)
+                begin
+                    timer<=0;
+                    state<=S2;
+                end
+                else
+                    timer<=timer+1;
+            end
+
+            //--------------------------------
+            // Road B Green
+            //--------------------------------
+            S2:
+            begin
+                if(timer==9)
+                begin
+                    timer<=0;
+                    state<=S3;
+                end
+                else
+                    timer<=timer+1;
+            end
+
+            //--------------------------------
+            // Road B Yellow
+            //--------------------------------
+            S3:
+            begin
+                if(timer==2)
+                begin
+                    timer<=0;
+
+                    if(ped_request)
+                    begin
+                        state<=S4;
+                        ped_request<=0;
+                    end
+                    else
+                        state<=S0;
+
+                end
+                else
+                    timer<=timer+1;
+
+            end
+
+            //--------------------------------
+            // Pedestrian Crossing
+            //--------------------------------
+            S4:
+            begin
+                if(timer==4)
+                begin
+                    timer<=0;
+                    state<=S0;
+                end
+                else
+                    timer<=timer+1;
+            end
+
+            //--------------------------------
+            // Emergency Mode
+            //--------------------------------
+            S5:
+            begin
+                if(timer==5)
+                begin
+                    timer<=0;
+                    state<=S0;
+                end
+                else
+                    timer<=timer+1;
+            end
+
+            default:
+            begin
+                state<=S0;
+                timer<=0;
+            end
+
+            endcase
+
+        end
+
+    end
+
+end
+
+//------------------------------------
+// Output Logic
+//------------------------------------
+always @(*)
+begin
+
+    case(state)
+
+    //--------------------------------
+    // Road A Green
+    //--------------------------------
+    S0:
+    begin
+        roadA = GREEN;
+        roadB = RED;
+    end
+
+    //--------------------------------
+    // Road A Yellow
+    //--------------------------------
+    S1:
+    begin
+        roadA = YELLOW;
+        roadB = RED;
+    end
+
+    //--------------------------------
+    // Road B Green
+    //--------------------------------
+    S2:
+    begin
+        roadA = RED;
+        roadB = GREEN;
+    end
+
+    //--------------------------------
+    // Road B Yellow
+    //--------------------------------
+    S3:
+    begin
+        roadA = RED;
+        roadB = YELLOW;
+    end
+
+    //--------------------------------
+    // Pedestrian Crossing
+    //--------------------------------
+    S4:
+    begin
+        roadA = RED;
+        roadB = RED;
+    end
+
+    //--------------------------------
+    // Emergency Mode
+    //--------------------------------
+    // Here Road B gets priority so the
+    // waveform clearly changes.
+    //--------------------------------
+    S5:
+    begin
+        roadA = RED;
+        roadB = GREEN;
+    end
+
+    default:
+    begin
+        roadA = RED;
+        roadB = RED;
+    end
+
+    endcase
+
+end
+
+endmodule

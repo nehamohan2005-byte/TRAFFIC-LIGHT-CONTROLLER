@@ -1,0 +1,110 @@
+`timescale 1ns/1ps
+
+module traffic_controller_tb;
+
+    // Inputs
+    reg clk;
+    reg reset;
+    reg pedestrian;
+    reg emergency;
+
+    // Outputs
+    wire [2:0] roadA;
+    wire [2:0] roadB;
+
+    // Instantiate DUT
+    traffic_controller uut (
+        .clk(clk),
+        .reset(reset),
+        .pedestrian(pedestrian),
+        .emergency(emergency),
+        .roadA(roadA),
+        .roadB(roadB)
+    );
+
+    //----------------------------------------
+    // Clock Generation (10 ns period)
+    //----------------------------------------
+    initial begin
+        clk = 0;
+        forever #5 clk = ~clk;
+    end
+
+    //----------------------------------------
+    // Test Sequence
+    //----------------------------------------
+    initial begin
+
+        // Initialize
+        reset = 1;
+        pedestrian = 0;
+        emergency = 0;
+
+        // Hold reset
+        #20;
+        reset = 0;
+
+        //------------------------------------
+        // Let normal traffic run
+        //------------------------------------
+        #150;
+
+        //------------------------------------
+        // Pedestrian presses button
+        //------------------------------------
+        $display("\n========== Pedestrian Button Pressed ==========\n");
+        pedestrian = 1;
+
+        #10;
+        pedestrian = 0;
+
+        //------------------------------------
+        // Wait for pedestrian crossing
+        //------------------------------------
+        #150;
+
+        //------------------------------------
+        // Trigger Emergency
+        //------------------------------------
+        $display("\n========== Emergency Vehicle Detected ==========\n");
+        emergency = 1;
+
+        #60;
+        emergency = 0;
+
+        //------------------------------------
+        // Continue normal operation
+        //------------------------------------
+        #200;
+
+        $finish;
+
+    end
+
+    //----------------------------------------
+    // Dump Waveform
+    //----------------------------------------
+    initial begin
+        $dumpfile("traffic_controller.vcd");
+        $dumpvars(0, traffic_controller_tb);
+    end
+
+    //----------------------------------------
+    // Console Monitor
+    //----------------------------------------
+    initial begin
+        $display("--------------------------------------------------------------");
+        $display(" Time  State Timer Ped Emerg RoadA RoadB");
+        $display("--------------------------------------------------------------");
+
+        $monitor("%4t     %0d     %0d     %b     %b     %0d     %0d",
+                  $time,
+                  uut.state,
+                  uut.timer,
+                  pedestrian,
+                  emergency,
+                  roadA,
+                  roadB);
+    end
+
+endmodule
